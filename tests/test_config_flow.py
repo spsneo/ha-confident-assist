@@ -15,9 +15,12 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.confident_assist.const import (
+    CONF_ALLOW_WHOLE_HOME,
+    CONF_DAILY_TOKEN_BUDGET,
     CONF_DECISION_PROVIDER,
     CONF_FALLBACK_AGENT,
     CONF_FALLBACK_PROVIDER,
+    CONF_MIN_CONFIDENCE,
     DOMAIN,
 )
 from custom_components.confident_assist.providers.decision.jev import (
@@ -208,13 +211,33 @@ async def test_options_change_the_agent_and_reload(
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_FALLBACK_AGENT: "conversation.other"}
     )
+    assert result["step_id"] == "settings"
+    defaults = {key.schema: key.default() for key in result["data_schema"].schema}
+    assert defaults == {
+        CONF_MIN_CONFIDENCE: 0.6,
+        CONF_ALLOW_WHOLE_HOME: False,
+        CONF_DAILY_TOKEN_BUDGET: 0,
+    }
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_MIN_CONFIDENCE: 0.75,
+            CONF_ALLOW_WHOLE_HOME: True,
+            CONF_DAILY_TOKEN_BUDGET: 50000.0,
+        },
+    )
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert loaded.options == {
         CONF_FALLBACK_PROVIDER: "ha_agent",
         CONF_FALLBACK_AGENT: "conversation.other",
+        CONF_MIN_CONFIDENCE: 0.75,
+        CONF_ALLOW_WHOLE_HOME: True,
+        CONF_DAILY_TOKEN_BUDGET: 50000,
     }
     assert loaded.data == DATA
+    assert loaded.runtime_data.budget.limit == 50000
 
 
 async def test_options_switching_provider_starts_its_form_empty(
