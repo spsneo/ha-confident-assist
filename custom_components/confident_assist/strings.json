@@ -2,6 +2,61 @@
   "config": {
     "step": {
       "user": {
+        "title": "Decision API",
+        "description": "Pick the decision API that reads each sentence.",
+        "data": {
+          "decision_provider": "Decision API"
+        }
+      },
+      "decision": {
+        "title": "Jev",
+        "description": "Confident Assist sends one small request to check the settings. It costs a few tokens.",
+        "data": {
+          "endpoint": "Provider",
+          "api_key": "API key",
+          "url": "Address",
+          "model": "Model"
+        },
+        "data_description": {
+          "endpoint": "Where Jev runs. TypeSafe is Jev's own service. OpenRouter also serves it.",
+          "api_key": "From your provider's dashboard. A server of your own may need none.",
+          "url": "Leave it empty to use the provider's own address. Required for a server of your own.",
+          "model": "Leave it empty to use the provider's default model."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to Jev again",
+        "description": "The provider refused the API key. Enter a new one.",
+        "data": {
+          "endpoint": "Provider",
+          "api_key": "API key",
+          "url": "Address",
+          "model": "Model"
+        },
+        "data_description": {
+          "endpoint": "Where Jev runs. TypeSafe is Jev's own service. OpenRouter also serves it.",
+          "api_key": "From your provider's dashboard. A server of your own may need none.",
+          "url": "Leave it empty to use the provider's own address. Required for a server of your own.",
+          "model": "Leave it empty to use the provider's default model."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the Jev settings",
+        "description": "Confident Assist sends one small request to check the new settings.",
+        "data": {
+          "endpoint": "Provider",
+          "api_key": "API key",
+          "url": "Address",
+          "model": "Model"
+        },
+        "data_description": {
+          "endpoint": "Where Jev runs. TypeSafe is Jev's own service. OpenRouter also serves it.",
+          "api_key": "From your provider's dashboard. A server of your own may need none.",
+          "url": "Leave it empty to use the provider's own address. Required for a server of your own.",
+          "model": "Leave it empty to use the provider's default model."
+        }
+      },
+      "fallback_provider": {
         "title": "Fallback",
         "description": "Pick where a sentence goes when Confident Assist does not handle it itself.",
         "data": {
@@ -18,6 +73,17 @@
           "fallback_agent": "Any conversation agent, for example an LLM. It cannot be a Confident Assist agent."
         }
       }
+    },
+    "error": {
+      "invalid_auth": "The provider refused the API key. It said: {reply}",
+      "not_found": "The server answered, but has nothing at that address or for that model. Check both. It said: {reply}",
+      "cannot_connect": "Could not reach the provider. It said: {reply}",
+      "key_required": "This provider needs an API key.",
+      "url_required": "A server of your own needs its address."
+    },
+    "abort": {
+      "reauth_successful": "The new API key works.",
+      "reconfigure_successful": "The new settings work."
     }
   },
   "options": {
@@ -42,10 +108,30 @@
     }
   },
   "selector": {
+    "decision_provider": {
+      "options": {
+        "jev": "Jev"
+      }
+    },
+    "endpoint": {
+      "options": {
+        "typesafe": "TypeSafe",
+        "openrouter": "OpenRouter",
+        "local": "A server of your own"
+      }
+    },
     "fallback_provider": {
       "options": {
         "ha_agent": "A Home Assistant conversation agent"
       }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "The decision API refused the API key."
+    },
+    "setup_failed": {
+      "message": "Could not set up the decision API: {reply}"
     }
   },
   "common": {

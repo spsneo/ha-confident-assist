@@ -3,6 +3,9 @@
 pytest-homeassistant==2026.11.1
 pytest-cov==7.0.0
 
+# The same version manifest.json pins, which is what Home Assistant installs.
+typesafe-sdk==0.7.5
+
 # The conversation component's own requirements, exactly as
 # homeassistant/components/conversation/manifest.json pins them for 2026.11.1.
 # Home Assistant installs these for a user; a test environment gets nothing
