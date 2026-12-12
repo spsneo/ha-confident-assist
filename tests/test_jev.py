@@ -119,14 +119,14 @@ async def test_a_noul_with_no_criteria_sends_none(
 async def test_the_estimate_is_above_the_body_size_in_tokens(
     hass: HomeAssistant, api: FakeApi
 ) -> None:
-    """2.8 bytes per token over-estimates a body billed at about 3 to 4."""
+    """A fixed 250 plus 2.8 bytes per token over-estimates the bill."""
     provider = await JEV.create(hass, SETTINGS)
     state = {"command": "turn on the lamp"}
     estimate = provider.estimate_tokens(state, QUESTIONS)
     await provider.ask(state, QUESTIONS)
     body_bytes = len(json.dumps(api.body()).encode())
     assert body_bytes / 4 < estimate
-    assert estimate == pytest.approx(body_bytes / 2.8, abs=2)
+    assert estimate == pytest.approx(250 + body_bytes / 2.8, abs=2)
 
 
 @pytest.mark.parametrize(
