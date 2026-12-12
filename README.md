@@ -8,6 +8,15 @@ confidence. Clear commands run as Home Assistant intents. Everything else goes,
 whole and with nothing done yet, to a fallback agent such as an LLM. Decision
 APIs and fallback agents are providers, so new ones are easy to add.
 
+## Providers
+
+| Kind | Provider | What it needs |
+|---|---|---|
+| Decision API | Jev, on TypeSafe, SubQ Snap, OpenRouter or a server of your own | An API key (none for your own server) |
+| Fallback | Any Home Assistant conversation agent, such as OpenAI, Anthropic, Google or Ollama | That agent, set up in Home Assistant |
+
+Setup sends one small request to check the API key. It costs a few tokens.
+
 Status: in development. Not ready to install yet.
 
 Requires Home Assistant 2026.11 or newer.

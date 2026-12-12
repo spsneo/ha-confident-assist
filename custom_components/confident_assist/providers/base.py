@@ -19,19 +19,28 @@ class DecisionProvider(Protocol):
     async def ask(
         self, state: Mapping[str, Any], questions: Mapping[str, Question]
     ) -> Decision:
-        """Answer every question in one request."""
+        """Answer every question in one request.
+
+        Raises ProviderAuthError, ProviderNotFoundError or ProviderUnavailableError.
+        """
 
     def estimate_tokens(
         self, state: Mapping[str, Any], questions: Mapping[str, Question]
     ) -> int:
-        """The input tokens a request will cost, for the daily budget."""
+        """The input tokens a request will cost, for the daily budget.
+
+        An over-estimate is safe; an under-estimate lets the budget be passed.
+        """
 
     async def async_validate(self) -> None:
-        """Raise ProviderAuthError or ProviderUnavailableError if setup cannot work."""
+        """Make one small request, so setup fails now and not on the first command."""
+
+    async def async_close(self) -> None:
+        """Release network resources."""
 
 
 class FallbackProvider(Protocol):
-    """Takes the whole sentence when the agent is not sure what it means."""
+    """Takes the whole sentence when the agent does not handle it itself."""
 
     async def async_converse(
         self,
@@ -45,9 +54,9 @@ class FallbackProvider(Protocol):
 class ProviderInfo[P]:
     """What the config flow shows for a provider, and how to build one.
 
-    `schema` builds the provider's form from the options it already has, so the
-    same form serves setup and the options flow. `create` builds a working
-    provider from those options.
+    `schema` builds the provider's form from the settings it already has, so the
+    same form serves setup and later changes. `create` builds a working provider
+    from those settings.
     """
 
     key: str

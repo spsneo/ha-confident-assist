@@ -7,13 +7,15 @@ agent read the registries below, so a new provider needs no change anywhere else
 from __future__ import annotations
 
 from .base import DecisionProvider, FallbackProvider, ProviderInfo
+from .decision.jev import JEV
 from .fallback.ha_agent import HA_AGENT
 
 # Decision providers read the sentence and give typed answers with a confidence.
-# The first one, Jev, arrives with the core logic.
-DECISION_PROVIDERS: dict[str, ProviderInfo[DecisionProvider]] = {}
+DECISION_PROVIDERS: dict[str, ProviderInfo[DecisionProvider]] = {
+    JEV.key: JEV,
+}
 
-# Fallback providers get the whole sentence when the agent is not sure.
+# Fallback providers get the whole sentence when the agent does not handle it.
 FALLBACK_PROVIDERS: dict[str, ProviderInfo[FallbackProvider]] = {
     HA_AGENT.key: HA_AGENT,
 }

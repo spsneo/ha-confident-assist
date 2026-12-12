@@ -1,7 +1,4 @@
-"""Typed constructors for ProviderInfo, so each registry keeps its own type.
-
-A decision_info twin arrives with the first decision provider.
-"""
+"""Typed constructors for ProviderInfo, so each registry keeps its own type."""
 
 from __future__ import annotations
 
@@ -11,12 +8,22 @@ from typing import Any
 import probatio as vol
 from homeassistant.core import HomeAssistant
 
-from .base import FallbackProvider, ProviderInfo
+from .base import DecisionProvider, FallbackProvider, ProviderInfo
+
+type _Schema = Callable[[HomeAssistant, Mapping[str, Any]], vol.Schema]
 
 
 def fallback_info(
     key: str,
-    schema: Callable[[HomeAssistant, Mapping[str, Any]], vol.Schema],
+    schema: _Schema,
     create: Callable[[HomeAssistant, Mapping[str, Any]], Awaitable[FallbackProvider]],
 ) -> ProviderInfo[FallbackProvider]:
+    return ProviderInfo(key, schema, create)
+
+
+def decision_info(
+    key: str,
+    schema: _Schema,
+    create: Callable[[HomeAssistant, Mapping[str, Any]], Awaitable[DecisionProvider]],
+) -> ProviderInfo[DecisionProvider]:
     return ProviderInfo(key, schema, create)
