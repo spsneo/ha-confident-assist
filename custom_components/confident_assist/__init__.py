@@ -1,4 +1,4 @@
-"""Confident Assist: an Assist agent that acts only when it is sure."""
+"""Confident Assist: an Assist agent that gets things done right, with confidence."""
 
 from __future__ import annotations
 

@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "Fallback",
-        "description": "Pick where a sentence goes when Confident Assist is not sure what it means.",
+        "description": "Pick where a sentence goes when Confident Assist does not handle it itself.",
         "data": {
           "fallback_provider": "Fallback provider"
         }
       },
       "fallback": {
         "title": "Fallback agent",
-        "description": "Pick the conversation agent that gets a sentence when Confident Assist is not sure. Leave it empty to answer that it did not understand.",
+        "description": "Pick the conversation agent that gets a sentence when Confident Assist does not handle it itself. Leave it empty to answer that it did not understand.",
         "data": {
           "fallback_agent": "Fallback agent"
         },
@@ -24,14 +24,14 @@
     "step": {
       "init": {
         "title": "Fallback",
-        "description": "Pick where a sentence goes when Confident Assist is not sure what it means.",
+        "description": "Pick where a sentence goes when Confident Assist does not handle it itself.",
         "data": {
           "fallback_provider": "Fallback provider"
         }
       },
       "fallback": {
         "title": "Fallback agent",
-        "description": "Pick the conversation agent that gets a sentence when Confident Assist is not sure. Leave it empty to answer that it did not understand.",
+        "description": "Pick the conversation agent that gets a sentence when Confident Assist does not handle it itself. Leave it empty to answer that it did not understand.",
         "data": {
           "fallback_agent": "Fallback agent"
         },
