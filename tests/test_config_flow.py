@@ -186,16 +186,16 @@ async def test_reconfigure_moves_to_another_endpoint(
     assert result["step_id"] == "reconfigure"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_ENDPOINT: "subq", CONF_API_KEY: "subq-key"}
+        result["flow_id"], {CONF_ENDPOINT: "openrouter", CONF_API_KEY: "openrouter-key"}
     )
     await hass.async_block_till_done()
     assert result["reason"] == "reconfigure_successful"
     assert loaded.data == {
         CONF_DECISION_PROVIDER: "jev",
-        CONF_ENDPOINT: "subq",
-        CONF_API_KEY: "subq-key",
+        CONF_ENDPOINT: "openrouter",
+        CONF_API_KEY: "openrouter-key",
     }
-    assert str(api.requests[-1].url) == "https://api.subq.ai/v1/systemone"
+    assert str(api.requests[-1].url) == "https://openrouter.ai/api/v1/systemone"
 
 
 async def test_options_change_the_agent_and_reload(

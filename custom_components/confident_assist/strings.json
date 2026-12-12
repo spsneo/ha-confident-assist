@@ -18,7 +18,7 @@
           "model": "Model"
         },
         "data_description": {
-          "endpoint": "Where Jev runs. TypeSafe is Jev's own service. SubQ Snap and OpenRouter also serve it.",
+          "endpoint": "Where Jev runs. TypeSafe is Jev's own service. OpenRouter also serves it.",
           "api_key": "From your provider's dashboard. A server of your own may need none.",
           "url": "Leave it empty to use the provider's own address. Required for a server of your own.",
           "model": "Leave it empty to use the provider's default model."
@@ -34,7 +34,7 @@
           "model": "Model"
         },
         "data_description": {
-          "endpoint": "Where Jev runs. TypeSafe is Jev's own service. SubQ Snap and OpenRouter also serve it.",
+          "endpoint": "Where Jev runs. TypeSafe is Jev's own service. OpenRouter also serves it.",
           "api_key": "From your provider's dashboard. A server of your own may need none.",
           "url": "Leave it empty to use the provider's own address. Required for a server of your own.",
           "model": "Leave it empty to use the provider's default model."
@@ -50,7 +50,7 @@
           "model": "Model"
         },
         "data_description": {
-          "endpoint": "Where Jev runs. TypeSafe is Jev's own service. SubQ Snap and OpenRouter also serve it.",
+          "endpoint": "Where Jev runs. TypeSafe is Jev's own service. OpenRouter also serves it.",
           "api_key": "From your provider's dashboard. A server of your own may need none.",
           "url": "Leave it empty to use the provider's own address. Required for a server of your own.",
           "model": "Leave it empty to use the provider's default model."
@@ -116,7 +116,6 @@
     "endpoint": {
       "options": {
         "typesafe": "TypeSafe",
-        "subq": "SubQ Snap",
         "openrouter": "OpenRouter",
         "local": "A server of your own"
       }

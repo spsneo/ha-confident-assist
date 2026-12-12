@@ -12,7 +12,7 @@ APIs and fallback agents are providers, so new ones are easy to add.
 
 | Kind | Provider | What it needs |
 |---|---|---|
-| Decision API | Jev, on TypeSafe, SubQ Snap, OpenRouter or a server of your own | An API key (none for your own server) |
+| Decision API | Jev, on TypeSafe, OpenRouter or a server of your own | An API key (none for your own server) |
 | Fallback | Any Home Assistant conversation agent, such as OpenAI, Anthropic, Google or Ollama | That agent, set up in Home Assistant |
 
 Setup sends one small request to check the API key. It costs a few tokens.

@@ -133,7 +133,6 @@ async def test_the_estimate_is_above_the_body_size_in_tokens(
     ("endpoint", "base_url", "model"),
     [
         ("typesafe", "https://api.typesafe.ai", "jev-latest"),
-        ("subq", "https://api.subq.ai", "subq-snap-preview"),
         ("openrouter", "https://openrouter.ai/api", "~typesafe/jev-latest"),
     ],
 )

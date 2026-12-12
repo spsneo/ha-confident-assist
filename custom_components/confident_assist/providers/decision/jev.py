@@ -1,8 +1,8 @@
 """Jev, TypeSafe's decision model, through the official typesafe-sdk.
 
-Four endpoints speak the same /v1/systemone API: TypeSafe itself, SubQ Snap,
-OpenRouter and a server of your own. They differ only in address, model and
-price, so one provider covers all four.
+Three endpoints speak the same /v1/systemone API: TypeSafe itself, OpenRouter
+and a server of your own. They differ only in address, model and price, so one
+provider covers all three.
 
 This is the only module that imports typesafe_sdk.
 """
@@ -77,7 +77,6 @@ class Endpoint:
 # Each one answered the setup probe live (HA-Jev fork, October 2026).
 ENDPOINTS: Final[dict[str, Endpoint]] = {
     "typesafe": Endpoint(ts.constants.DEFAULT_BASE_URL, ts.constants.DEFAULT_MODEL, True),
-    "subq": Endpoint("https://api.subq.ai", "subq-snap-preview", True),
     "openrouter": Endpoint("https://openrouter.ai/api", "~typesafe/jev-latest", True),
     "local": Endpoint(None, ts.constants.DEFAULT_MODEL, False),
 }
