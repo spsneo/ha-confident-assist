@@ -66,6 +66,12 @@ Marketplace catalog yet, so you add it from its link.
 To change the options above, open Confident Assist under **Devices & services**
 and select **Configure**.
 
+## Credit
+
+The core logic in `custom_components/confident_assist/core` starts as a copy of
+[HA-Jev](https://github.com/AboveColin/HA-Jev) by AboveColin, under the MIT
+license. Its copyright line is kept in [LICENSE](LICENSE).
+
 ## Development
 
 See [CLAUDE.md](CLAUDE.md) for the rules and the checks to run.
