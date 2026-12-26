@@ -1188,6 +1188,28 @@ async def test_the_assist_dialog_shows_what_jev_answered(hass, house, mock_clien
     assert [c.role for c in content] == ["system", "user"]
 
 
+async def test_the_trace_keeps_the_time_of_each_step(hass, house, mock_client):
+    mock_client.ask.return_value = build_response(**answer_set())
+    hass.services.async_register("light", "turn_on", lambda call: None)
+
+    _, deltas, _ = await converse_in_a_pipeline(hass, "kitchen light on")
+
+    steps = house.runtime_data.traces[0]["steps"]
+    assert list(steps) == [
+        "snapshot",
+        "questions",
+        "decision",
+        "interpret",
+        "act",
+        "total",
+    ]
+    assert all(ms >= 0 for ms in steps.values())
+    assert steps["total"] >= sum(ms for step, ms in steps.items() if step != "total") - 1
+    # The dialog is shown before the action, so it has the steps up to then.
+    assert "Steps: snapshot " in deltas[0]["thinking_content"]
+    assert " act " not in deltas[0]["thinking_content"]
+
+
 async def test_the_assist_dialog_shows_how_a_state_question_was_read(
     hass, house, mock_client
 ):
