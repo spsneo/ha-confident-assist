@@ -1,4 +1,4 @@
-"""The Assist agent hands every sentence to the fallback, for now."""
+"""The Assist agent as an entity, and how it hands a sentence to the fallback."""
 
 from __future__ import annotations
 

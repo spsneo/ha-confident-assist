@@ -21,6 +21,10 @@ design page; this file holds the rules that keep the code in line with it.
   voluptuous. Import it as `import probatio as vol`.
 - **User-visible text** lives in `strings.json`, and `translations/en.json` is a
   copy of it. Every key goes in both.
+  The other files in `translations/` hold only the agent's spoken lines
+  (`common`), first copied from HA-Jev. A missing key falls back to English.
+- **Spoken lines also live in code** (`core/speech.py` `LINES`, `core/status.py`
+  `LINES`) as the last resort. A test keeps them equal to `strings.json`.
 - **Minimum Home Assistant version** is in `hacs.json`. Raise it together with
   the `pytest-homeassistant` pin and the conversation pins in
   `requirements-test.txt`.

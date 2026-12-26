@@ -23,7 +23,15 @@ from homeassistant.config_entries import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
-from .const import CONF_DECISION_PROVIDER, CONF_FALLBACK_PROVIDER, DOMAIN
+from .const import (
+    CONF_ALLOW_WHOLE_HOME,
+    CONF_DAILY_TOKEN_BUDGET,
+    CONF_DECISION_PROVIDER,
+    CONF_FALLBACK_PROVIDER,
+    CONF_MIN_CONFIDENCE,
+    DEFAULT_MIN_CONFIDENCE,
+    DOMAIN,
+)
 from .providers import DECISION_PROVIDERS, FALLBACK_PROVIDERS, ProviderInfo
 from .providers.types import (
     ProviderAuthError,
@@ -190,11 +198,42 @@ class ConfidentAssistConfigFlow(ConfigFlow, domain=DOMAIN):
         return ConfidentAssistOptionsFlow()
 
 
+def _settings_schema(options: Mapping[str, Any]) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_MIN_CONFIDENCE,
+                default=options.get(CONF_MIN_CONFIDENCE, DEFAULT_MIN_CONFIDENCE),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=1, step=0.05, mode=selector.NumberSelectorMode.SLIDER
+                )
+            ),
+            vol.Required(
+                CONF_ALLOW_WHOLE_HOME,
+                default=options.get(CONF_ALLOW_WHOLE_HOME, False),
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_DAILY_TOKEN_BUDGET,
+                default=options.get(CONF_DAILY_TOKEN_BUDGET, 0),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, step=1000, mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+        }
+    )
+
+
 class ConfidentAssistOptionsFlow(OptionsFlow):
-    """Change the fallback. The decision provider changes through reconfigure."""
+    """Change the fallback and how the agent acts.
+
+    The decision provider changes through reconfigure.
+    """
 
     def __init__(self) -> None:
         self._provider: str | None = None
+        self._fallback: dict[str, Any] = {}
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -221,13 +260,30 @@ class ConfidentAssistOptionsFlow(OptionsFlow):
         assert self._provider is not None
         info = FALLBACK_PROVIDERS[self._provider]
         if user_input is not None:
-            return self.async_create_entry(
-                data={CONF_FALLBACK_PROVIDER: self._provider, **user_input}
-            )
+            self._fallback = {CONF_FALLBACK_PROVIDER: self._provider, **user_input}
+            return await self.async_step_settings()
         # A provider's settings only carry over when the provider stays the same.
         previous: Mapping[str, Any] = self.config_entry.options
         if previous.get(CONF_FALLBACK_PROVIDER) != self._provider:
             previous = {}
         return self.async_show_form(
             step_id="fallback", data_schema=info.schema(self.hass, previous)
+        )
+
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """How sure the agent must be, what it may do, and what it may spend."""
+        if user_input is not None:
+            return self.async_create_entry(
+                data={
+                    **self._fallback,
+                    CONF_MIN_CONFIDENCE: float(user_input[CONF_MIN_CONFIDENCE]),
+                    CONF_ALLOW_WHOLE_HOME: bool(user_input[CONF_ALLOW_WHOLE_HOME]),
+                    CONF_DAILY_TOKEN_BUDGET: int(user_input[CONF_DAILY_TOKEN_BUDGET]),
+                }
+            )
+        return self.async_show_form(
+            step_id="settings",
+            data_schema=_settings_schema(self.config_entry.options),
         )

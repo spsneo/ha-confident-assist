@@ -104,6 +104,20 @@
         "data_description": {
           "fallback_agent": "Any conversation agent, for example an LLM. It cannot be a Confident Assist agent."
         }
+      },
+      "settings": {
+        "title": "How the agent acts",
+        "description": "Set how sure the agent must be before it acts, and what it may spend. A sentence it does not handle goes to the fallback agent whole, with nothing done first.",
+        "data": {
+          "min_confidence": "Minimum confidence",
+          "allow_whole_home": "Allow commands for the whole house",
+          "daily_token_budget": "Daily token budget"
+        },
+        "data_description": {
+          "min_confidence": "Below this, the agent does nothing and gives the sentence to the fallback agent.",
+          "allow_whole_home": "For example, turn on all the lights. Turning everything off is always allowed.",
+          "daily_token_budget": "Input tokens per day, counted from midnight in Home Assistant's time zone. Set it above anything normal use needs, so only a runaway reaches it. 0 means no limit."
+        }
       }
     }
   },
@@ -135,6 +149,44 @@
     }
   },
   "common": {
-    "not_understood": "Sorry, I did not understand that."
+    "not_understood": "Sorry, I did not understand that.",
+    "whole_house": "That would affect the whole house. Say which room or which device you mean.",
+    "which_kind": "Which kind of thing do you mean? Say the lights, or the switches, or name a room.",
+    "intent_failed": "Sorry, that did not work.",
+    "already_on": "{name} is already on.",
+    "already_off": "{name} is already off.",
+    "done": "Done.",
+    "query_not_found": "I could not find that.",
+    "budget_spent": "Not enough of the daily token budget is left for that, so I cannot do it today.",
+    "auth_failed": "The decision API refused the API key. Check it in the Confident Assist settings.",
+    "unavailable": "The decision API did not answer. Try again in a moment.",
+    "which_device": "Do you mean {first} or {second}?",
+    "many_turned_on": "Turned on {names}.",
+    "many_turned_off": "Turned off {names}.",
+    "many_toggled": "Toggled {names}.",
+    "many_opening": "Opening {names}.",
+    "many_closing": "Closing {names}.",
+    "many_brightness": "Set {names} to {level}%.",
+    "status_none_seen": "I don't see any {nouns}.",
+    "status_none_seen_in": "I don't see any {nouns} in the {area}.",
+    "status_unreachable": "I can't reach the {names}.",
+    "status_any_yes": "Yes, {count}: {names}.",
+    "status_all_other": "No, all {nouns} are {state}.",
+    "status_none_are": "No {nouns} are {state}.",
+    "status_none_are_unreachable": "No {nouns} are {state}, but I can't reach the {names}.",
+    "status_all_one": "Yes, the {noun} is {state}.",
+    "status_all_both": "Yes, both {nouns} are {state}.",
+    "status_all_yes": "Yes, all {count} {nouns} are {state}.",
+    "status_all_no": "No. {exceptions}.",
+    "status_all_unreachable": "Every {noun} I can reach is {state}, but I can't reach the {names}.",
+    "status_which_none": "None of the {nouns} are {state}.",
+    "status_is": "{name} is {state}",
+    "status_are": "{names} are {state}",
+    "status_one_is": "{count} {noun} is {state}.",
+    "status_many_are": "{count} {nouns} are {state}.",
+    "status_and": "{first} and {last}",
+    "status_and_more": "{names} and {count} more",
+    "status_partly_open": "{position}% open",
+    "status_with_position": "{name} ({position}% open)"
   }
 }

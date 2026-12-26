@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import httpx2
 import pytest
@@ -28,7 +28,11 @@ from custom_components.confident_assist.const import (
     CONF_FALLBACK_PROVIDER,
     DOMAIN,
 )
-from custom_components.confident_assist.providers.decision.jev import CONF_ENDPOINT
+from custom_components.confident_assist.providers.decision.jev import (
+    CONF_ENDPOINT,
+    JevDecision,
+)
+from custom_components.confident_assist.providers.types import Decision, Usage
 
 FALLBACK = "conversation.home_assistant"
 API_KEY = "test-key-not-a-real-one"
@@ -115,3 +119,50 @@ async def loaded(hass: HomeAssistant, entry: MockConfigEntry) -> MockConfigEntry
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+# --- The core's tests: the decision provider answers what each test sets ---
+
+
+def build_response(**answers: Any) -> Decision:
+    return Decision(
+        answers=answers,
+        usage=Usage(input_tokens=321, output_tokens=42),
+        model="jev-1.13.0",
+    )
+
+
+@pytest.fixture
+def mock_client(api: FakeApi) -> Iterator[AsyncMock]:
+    """Replace the decision provider's request, so a test sets each answer.
+
+    The provider is still built and estimates its own requests; only the request
+    itself is replaced. `ask.call_args.args` is (state, questions).
+    """
+    ask = AsyncMock(return_value=build_response())
+    with patch.object(JevDecision, "ask", ask):
+        holder = AsyncMock()
+        holder.ask = ask
+        yield holder
+
+
+@pytest.fixture
+def config_entry(hass: HomeAssistant) -> MockConfigEntry:
+    """An entry with no fallback agent, so a sentence it does not act on is
+    answered with "not understood"."""
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="Confident Assist",
+        data=DATA,
+        options={CONF_FALLBACK_PROVIDER: "ha_agent"},
+    )
+
+
+@pytest.fixture
+async def loaded_entry(
+    hass: HomeAssistant, mock_client: AsyncMock, config_entry: MockConfigEntry
+) -> MockConfigEntry:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    return config_entry

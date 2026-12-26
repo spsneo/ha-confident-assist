@@ -54,6 +54,11 @@ _PROBE: Final = {"probe": Noul("Is this text in English?")}
 # bills at about 2.8 bytes per token, and fewer bytes per token over-estimates,
 # which is the safe side for a budget.
 _BYTES_PER_TOKEN: Final = 2.8
+# Every request is billed a fixed part on top of its body. Measured on the fork:
+# two requests of 137 and 613 bytes were billed 279 and 377 tokens, which puts
+# the fixed part at about 250. Without it, a 138 byte request was estimated at 70
+# tokens and billed 278.
+_OVERHEAD_TOKENS: Final = 250
 
 # A voice command waits on this call. The SDK's default of two retries with
 # backoff can hold a sentence for many seconds; one quick retry covers a dropped
@@ -181,7 +186,9 @@ class JevDecision:
                 key: _to_sdk(q).model_dump(mode="json") for key, q in questions.items()
             },
         }
-        return math.ceil(len(json.dumps(body).encode()) / _BYTES_PER_TOKEN)
+        return _OVERHEAD_TOKENS + math.ceil(
+            len(json.dumps(body).encode()) / _BYTES_PER_TOKEN
+        )
 
     async def async_validate(self) -> None:
         await self.ask({"text": "ok"}, _PROBE)
