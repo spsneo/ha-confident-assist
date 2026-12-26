@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from homeassistant.components.conversation import DOMAIN as CONVERSATION_DOMAIN
 from homeassistant.components.homeassistant.exposed_entities import async_should_expose
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -93,7 +94,7 @@ class ExposedEntity:
     def as_option(self) -> str:
         where = f", in the {self.area}" if self.area else ""
         also = f", also called {', '.join(self.aliases)}" if self.aliases else ""
-        return f"{self.name}{where}{also} ({self.domain}, currently {self.state})"
+        return f"{self.name}{where}{also} ({self.domain})"
 
 
 @dataclass(slots=True)
@@ -136,8 +137,12 @@ class HomeSnapshot:
             if e.area == area and (domain is None or e.domain == domain)
         ]
 
-    def as_state(self) -> dict[str, object]:
-        """The shape sent to the decision API, with names a model reads as labels."""
+    def as_input(self) -> dict[str, object]:
+        """The shape sent to the decision API, with names a model reads as labels.
+
+        No device states. A state does not change what a command means, and content
+        the questions do not need lowers the decision API's accuracy.
+        """
         return {
             "entities": [
                 {
@@ -148,7 +153,6 @@ class HomeSnapshot:
                     **({"also_called": list(e.aliases)} if e.aliases else {}),
                     "domain": e.domain,
                     "area": e.area or "unassigned",
-                    "state": e.state,
                 }
                 for e in self.entities
             ],
@@ -234,16 +238,22 @@ def async_snapshot(
     for state in hass.states.async_all():
         # allow_empty=False gives the name Home Assistant falls back to. That name
         # is "" for an entity with no name of its own, which matches nothing said.
+        entry = entities.async_get(state.entity_id)
         intent_names = tuple(
             name
             for name in intent.async_get_entity_aliases(
-                hass, entities.async_get(state.entity_id), state=state, allow_empty=False
+                hass, entry, state=state, allow_empty=False
             )
             if name
         )
         if (
             state.domain not in CONTROLLABLE
             or not async_should_expose(hass, CONVERSATION_DOMAIN, state.entity_id)
+            # A config or diagnostic entity is a setting of a device, not the
+            # device, and an unavailable one cannot act. Both only add options
+            # a command can wrongly land on.
+            or (entry is not None and entry.entity_category is not None)
+            or state.state == STATE_UNAVAILABLE
             or (
                 state.domain == "cover"
                 and state.attributes.get("device_class") in ENTRANCE_COVERS

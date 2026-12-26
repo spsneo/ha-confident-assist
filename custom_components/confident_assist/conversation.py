@@ -196,7 +196,7 @@ class ConfidentAssistEntity(conversation.ConversationEntity):
         questions = build_questions(
             user_input.text, snapshot, MAX_ENTITIES, follow_up=last is not None
         )
-        state = snapshot.as_state() | {"command": user_input.text}
+        state = snapshot.as_input() | {"command": user_input.text}
         if last is not None:
             state["last_turn"] = last.describe()
         asked = await self._ask(user_input, chat_log, state, questions)
