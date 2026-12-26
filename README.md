@@ -15,8 +15,6 @@ APIs and fallback agents are providers, so new ones are easy to add.
 | Decision API | Jev, on TypeSafe, OpenRouter or a server of your own | An API key (none for your own server) |
 | Fallback | Any Home Assistant conversation agent, such as OpenAI, Anthropic, Google or Ollama | That agent, set up in Home Assistant |
 
-Setup sends one small request to check the API key. It costs a few tokens.
-
 ## What the agent does
 
 - Runs clear commands as Home Assistant intents: on, off, toggle, brightness,
@@ -38,9 +36,41 @@ Setup sends one small request to check the API key. It costs a few tokens.
 | Allow commands for the whole house | Off | "Turn on all the lights" asks for a room first unless this is on. Turning everything off is always allowed. |
 | Daily token budget | 0 (no limit) | Input tokens per day. A sentence that would pass it is not sent. |
 
-Status: in development. Not ready to install yet.
+## Install
 
-Requires Home Assistant 2026.11 or newer.
+Requires Home Assistant 2026.11 or newer. Confident Assist is not in the
+Marketplace catalog yet, so you add it from its link.
+
+1. Go to **Settings** > **Marketplace**.
+2. In the upper-right corner, select **Add from link**.
+3. Under **GitHub link**, enter `spsneo/ha-confident-assist`, then select
+   **Add**. The first time, the Marketplace asks you to connect GitHub.
+4. Open **Confident Assist** in the list and install it.
+5. Restart Home Assistant.
+
+## Set up
+
+1. Set up the agent you want as the fallback first, for example OpenAI or
+   Ollama. You can skip this; then a sentence the agent does not handle gets
+   "Sorry, I did not understand that."
+2. Go to **Settings** > **Devices & services** > **Add integration**, and pick
+   **Confident Assist**.
+3. Pick where Jev runs (TypeSafe, OpenRouter or a server of your own) and
+   enter its API key. Setup sends one small request to check it.
+4. Pick the fallback agent.
+5. Go to **Settings** > **Voice assistants**, open your assistant, and set its
+   **Conversation agent** to **Confident Assist**.
+6. Expose the devices the agent may control under **Settings** >
+   **Voice assistants** > **Expose**. It sees nothing else.
+
+To change the options above, open Confident Assist under **Devices & services**
+and select **Configure**.
+
+## Credit
+
+The core logic in `custom_components/confident_assist/core` starts as a copy of
+[HA-Jev](https://github.com/AboveColin/HA-Jev) by AboveColin, under the MIT
+license. Its copyright line is kept in [LICENSE](LICENSE).
 
 ## Development
 

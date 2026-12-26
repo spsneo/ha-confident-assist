@@ -26,7 +26,7 @@ design page; this file holds the rules that keep the code in line with it.
 - **Spoken lines also live in code** (`core/speech.py` `LINES`, `core/status.py`
   `LINES`) as the last resort. A test keeps them equal to `strings.json`.
 - **Minimum Home Assistant version** is in `hacs.json`. Raise it together with
-  the `pytest-homeassistant` pin and the conversation pins in
+  the `pytest-homeassistant` pin and the conversation and bluetooth pins in
   `requirements-test.txt`.
 - Write plain English with sentence-case headings. Code comments give the reason
   or the trap, not what the code does.

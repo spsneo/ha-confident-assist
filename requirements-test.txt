@@ -13,3 +13,12 @@ typesafe-sdk==0.7.5
 gazetteer-matcher==1.1.0
 hassil==3.12.1
 home-assistant-intents==2026.10.27
+
+# The pytest-homeassistant fixtures patch the bluetooth stack, and a newer
+# habluetooth than Home Assistant's own dropped what they patch: every test then
+# failed at setup. Pinned as homeassistant/components/bluetooth/manifest.json
+# pins them for 2026.11.1.
+bleak==3.0.2
+bluetooth-auto-recovery==1.6.4
+dbus-fast==5.0.22
+habluetooth==7.1.2
