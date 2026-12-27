@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import pytest
 import yaml
 
 from custom_components.confident_assist.core import questions as q
@@ -156,3 +158,20 @@ async def test_set_b_runs_and_reports_with_its_own_expectations() -> None:
     assert "question set B" in text
     # The fake gives no set B answers, so each command is a safe miss.
     assert "| act | fallback" in text
+
+
+def test_keys_can_come_from_a_file_but_the_shell_wins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = tmp_path / ".env"
+    env.write_text(
+        "# note\nGEMINI_API_KEY='abc'\nJEV_API_KEY=\nJEV_MODEL=shell\nnothing\n"
+    )
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("JEV_API_KEY", raising=False)
+    monkeypatch.setenv("JEV_MODEL", "mine")
+    run.load_env(env)
+    run.load_env(tmp_path / "missing")
+    assert os.environ["GEMINI_API_KEY"] == "abc"
+    assert "JEV_API_KEY" not in os.environ
+    assert os.environ["JEV_MODEL"] == "mine"

@@ -9,6 +9,9 @@ so none is typed into a chat or written into the repository:
     JEV_ENDPOINT, JEV_URL, JEV_MODEL  optional, for jev (endpoint: typesafe,
                                       openrouter or local)
 
+They can also go in eval/.env (copy eval/.env.example), which git ignores. A
+variable already set in the shell wins over the file.
+
 Usage, from the repository root with the development virtual environment:
 
     .venv/bin/python eval/run.py --provider gemini
@@ -52,6 +55,7 @@ from custom_components.confident_assist.providers.types import (  # noqa: E402
 )
 
 COMMANDS = Path(__file__).with_name("commands.yaml")
+ENV_FILE = Path(__file__).with_name(".env")
 RESULTS = Path(__file__).with_name("results")
 
 # The limits to try. Gemini Decisions 2 scores yes/no from 0 to 1; another model
@@ -61,6 +65,16 @@ NO = (0.05, 0.1, 0.2, 0.3, 0.4)
 CHOICE = (0.5, 0.6, 0.7, 0.8)
 
 ACTING = ("act", "answer")
+
+
+def load_env(path: Path = ENV_FILE) -> None:
+    """Read KEY=value lines into the environment. Never print the values."""
+    if not path.is_file():
+        return
+    for line in path.read_text().splitlines():
+        name, sep, value = line.strip().partition("=")
+        if sep and name and not name.startswith("#") and value.strip():
+            os.environ.setdefault(name.strip(), value.strip().strip("'\""))
 
 
 def load_home(data: Mapping[str, Any], heard_in: str | None = None) -> q.Home:
@@ -392,6 +406,7 @@ def main() -> None:
     )
     parser.add_argument("--report", type=Path, help="score saved answers again")
     args = parser.parse_args()
+    load_env()
     data = yaml.safe_load(COMMANDS.read_text())
     if args.report:
         saved = json.loads(args.report.read_text())

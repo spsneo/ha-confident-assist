@@ -11,7 +11,8 @@ action first, and only then for fewer fallbacks.
 ## Run it
 
 It costs money: one billed request per command and run, three runs by default.
-The key comes from an environment variable, so it never goes into a file.
+The key comes from an environment variable or from `eval/.env`, which git
+ignores. Copy `eval/.env.example` to `eval/.env` and fill it in.
 
 ```bash
 uv venv -p 3.14 .venv && VIRTUAL_ENV=.venv uv pip install -r requirements-dev.txt
@@ -29,7 +30,7 @@ code reads the numbers for times and levels. Run both on the same day to compare
 them, since the scores shift a little from day to day:
 
 ```bash
-GEMINI_API_KEY=... .venv/bin/python eval/run.py --provider gemini --set B
+.venv/bin/python eval/run.py --provider gemini --set B
 ```
 
 Each run writes `results/<provider>-<set>-<time>.json` with every answer, and a
