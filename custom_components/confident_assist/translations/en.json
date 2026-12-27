@@ -9,7 +9,7 @@
         }
       },
       "decision": {
-        "title": "Jev",
+        "title": "Decision API settings",
         "description": "Confident Assist sends one small request to check the settings. It costs a few tokens.",
         "data": {
           "endpoint": "Provider",
@@ -19,13 +19,13 @@
         },
         "data_description": {
           "endpoint": "Where Jev runs. TypeSafe is Jev's own service. OpenRouter also serves it.",
-          "api_key": "From your provider's dashboard. A server of your own may need none.",
+          "api_key": "From your provider's dashboard. For Gemini, from Google AI Studio. A server of your own may need none.",
           "url": "Leave it empty to use the provider's own address. Required for a server of your own.",
-          "model": "Leave it empty to use the provider's default model."
+          "model": "Leave it empty to use the provider's default model. For Gemini that is gemini-decision-2."
         }
       },
       "reauth_confirm": {
-        "title": "Sign in to Jev again",
+        "title": "Sign in to the decision API again",
         "description": "The provider refused the API key. Enter a new one.",
         "data": {
           "endpoint": "Provider",
@@ -35,13 +35,13 @@
         },
         "data_description": {
           "endpoint": "Where Jev runs. TypeSafe is Jev's own service. OpenRouter also serves it.",
-          "api_key": "From your provider's dashboard. A server of your own may need none.",
+          "api_key": "From your provider's dashboard. For Gemini, from Google AI Studio. A server of your own may need none.",
           "url": "Leave it empty to use the provider's own address. Required for a server of your own.",
-          "model": "Leave it empty to use the provider's default model."
+          "model": "Leave it empty to use the provider's default model. For Gemini that is gemini-decision-2."
         }
       },
       "reconfigure": {
-        "title": "Change the Jev settings",
+        "title": "Change the decision API settings",
         "description": "Confident Assist sends one small request to check the new settings.",
         "data": {
           "endpoint": "Provider",
@@ -51,9 +51,9 @@
         },
         "data_description": {
           "endpoint": "Where Jev runs. TypeSafe is Jev's own service. OpenRouter also serves it.",
-          "api_key": "From your provider's dashboard. A server of your own may need none.",
+          "api_key": "From your provider's dashboard. For Gemini, from Google AI Studio. A server of your own may need none.",
           "url": "Leave it empty to use the provider's own address. Required for a server of your own.",
-          "model": "Leave it empty to use the provider's default model."
+          "model": "Leave it empty to use the provider's default model. For Gemini that is gemini-decision-2."
         }
       },
       "fallback_provider": {
@@ -124,7 +124,8 @@
   "selector": {
     "decision_provider": {
       "options": {
-        "jev": "Jev"
+        "jev": "Jev",
+        "gemini": "Gemini Decisions"
       }
     },
     "endpoint": {

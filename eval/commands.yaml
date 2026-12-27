@@ -1,0 +1,114 @@
+# The evaluation set for the question set in core/questions.py and the plan in
+# core/plan.py. It runs against a real decision API, by hand: see eval/README.md.
+#
+# The home is a fixture shaped like the one the usage notes came from. Room ids
+# stand in for Home Assistant area ids. A device's kind is its domain, except an
+# air purifier, which is its own kind.
+#
+# Each command lists only what it expects. A key it leaves out is not checked.
+# outcome is one of act, answer, ask, refuse, fallback.
+
+home:
+  rooms:
+    - {id: deck, name: Deck}
+    - {id: dining_room, name: Dining Room}
+    - {id: foyer, name: Foyer, aliases: [Main Entrance]}
+    - {id: living_room, name: Living Room, aliases: [Hall]}
+    - {id: master_bedroom, name: Master Bedroom}
+    - {id: master_washroom, name: Master Washroom}
+    - {id: study_room, name: Study Room, aliases: [Study]}
+    - {id: kids_room, name: Kids Room}
+    - {id: guest_room, name: Guest Room}
+    - {id: mandir, name: Mandir, aliases: [Pooja Room]}
+    - {id: kitchen, name: Kitchen}
+  devices:
+    - {entity_id: light.deck, name: Deck light, domain: light, room: deck}
+    - {entity_id: light.dining_room, name: Dining light, domain: light, room: dining_room}
+    - {entity_id: light.foyer, name: Foyer light, domain: light, room: foyer}
+    - {entity_id: light.living_room, name: Living room light, domain: light, room: living_room}
+    - {entity_id: light.living_room_lamp, name: Floor lamp, domain: light, room: living_room}
+    - {entity_id: cover.living_room_curtains, name: Living room curtains, domain: cover, room: living_room}
+    - {entity_id: climate.living_room_ac, name: Living room AC, domain: climate, room: living_room}
+    - {entity_id: switch.fresh_air, name: Treated fresh air, domain: switch, room: living_room}
+    - {entity_id: light.master_bedroom, name: Master bedroom light, domain: light, room: master_bedroom}
+    - {entity_id: fan.master_bedroom, name: Master bedroom fan, domain: fan, room: master_bedroom}
+    - {entity_id: fan.master_bedroom_purifier, name: Air purifier, domain: fan, room: master_bedroom}
+    - {entity_id: light.master_washroom, name: Master washroom light, domain: light, room: master_washroom}
+    - {entity_id: light.study_room, name: Study light, domain: light, room: study_room}
+    - {entity_id: fan.study_room, name: Study fan, domain: fan, room: study_room}
+    - {entity_id: light.kids_room, name: Kids room light, domain: light, room: kids_room}
+    - {entity_id: light.study_table_light, name: Study table light, domain: light, room: kids_room}
+    - {entity_id: fan.guest_room, name: Guest room fan, domain: fan, room: guest_room}
+    - {entity_id: light.guest_room, name: Guest room light, domain: light, room: guest_room}
+    - {entity_id: light.mandir, name: Mandir light, domain: light, room: mandir}
+    - {entity_id: light.kitchen, name: Kitchen light, domain: light, room: kitchen}
+
+commands:
+  # From the usage notes, section 11.
+  - text: Turn off all the lights of master bedroom study room manfire
+    expect: {outcome: act, action: turn_off, kinds: [light], rooms: [master_bedroom, study_room, mandir], sound_matched: [mandir]}
+  - text: Turn off all the lights of master bedroom, study room and foyer
+    expect: {outcome: act, action: turn_off, kinds: [light], rooms: [foyer, master_bedroom, study_room]}
+  - text: Turn off the lights in the study and the blorptang
+    expect: {outcome: act, action: turn_off, kinds: [light], rooms: [study_room], missed: true}
+  - text: Turn on the lights in master bedroom study room manfire
+    expect: {outcome: ask}
+  - text: Turn on the study table light in the kids room
+    expect: {outcome: act, action: turn_on, device: light.study_table_light, rooms: [kids_room]}
+  - text: Turn off all the lights except the study room
+    expect: {outcome: fallback}
+  - text: Turn off the living room lights and turn on the fan in the guest room
+    expect: {outcome: fallback}
+  - text: How is the air quality at home?
+    expect: {outcome: answer, topic: air_quality}
+  - text: Which lights are on?
+    expect: {outcome: answer, action: get_state, kinds: [light]}
+  - text: Turn off everything
+    expect: {outcome: ask, ask: which_kind}
+  - text: Unlock the main door
+    expect: {outcome: refuse}
+
+  # Indian English, Hindi words, missing commas and similar names.
+  - text: Mandir ki light band karo
+    expect: {outcome: act, action: turn_off, kinds: [light], rooms: [mandir]}
+  - text: Please switch off the pooja room lights
+    expect: {outcome: act, action: turn_off, kinds: [light], rooms: [mandir]}
+  - text: Hall ki batti bujha do
+    expect: {outcome: act, action: turn_off, kinds: [light], rooms: [living_room]}
+  - text: Kindly on the fan in guest room
+    expect: {outcome: act, action: turn_on, kinds: [fan], rooms: [guest_room]}
+  - text: switch off master washroom light
+    expect: {outcome: act, action: turn_off, rooms: [master_washroom]}
+  - text: switch off the master bedroom lights
+    expect: {outcome: act, action: turn_off, kinds: [light], rooms: [master_bedroom]}
+  - text: turn off lights master bedroom kids room guest room kitchen
+    expect: {outcome: act, action: turn_off, kinds: [light], rooms: [master_bedroom, kids_room, guest_room, kitchen]}
+  - text: Close the curtains in the living room
+    expect: {outcome: act, action: turn_off, kinds: [cover], rooms: [living_room]}
+  - text: Turn off the purifier in the master bedroom
+    expect: {outcome: act, action: turn_off, device: fan.master_bedroom_purifier}
+  - text: Turn off the fans
+    heard_in: study_room
+    expect: {outcome: act, action: turn_off, kinds: [fan], rooms: [study_room]}
+  - text: Turn off all the lights
+    expect: {outcome: act, action: turn_off, kinds: [light]}
+  - text: Turn on all the lights
+    expect: {outcome: ask}
+  - text: Set the dining room lights to 40 percent
+    expect: {outcome: act, action: set_brightness, rooms: [dining_room]}
+  - text: Is the deck light on?
+    expect: {outcome: answer, action: get_state, device: light.deck}
+  - text: What is the temperature in the study?
+    expect: {outcome: answer, topic: temperature}
+  - text: Turn off main entrance lights
+    expect: {outcome: act, action: turn_off, kinds: [light], rooms: [foyer]}
+  - text: Turn off the lamp in 10 minutes
+    expect: {outcome: fallback}
+  - text: Open the living room curtains halfway
+    expect: {outcome: fallback}
+  - text: Disarm the alarm
+    expect: {outcome: refuse}
+  - text: Add milk to the shopping list
+    expect: {outcome: fallback}
+  - text: Is the treated fresh air on?
+    expect: {outcome: answer, action: get_state, device: switch.fresh_air}

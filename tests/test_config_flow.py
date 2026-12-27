@@ -40,6 +40,13 @@ DECISION_REGISTRY = "custom_components.confident_assist.config_flow.DECISION_PRO
 JEV_INPUT = {CONF_ENDPOINT: "typesafe", CONF_API_KEY: API_KEY}
 
 
+@pytest.fixture(autouse=True)
+def only_jev() -> Any:
+    """Most tests here are about the Jev form, so the picker is skipped."""
+    with patch.dict(DECISION_REGISTRY, {"jev": JEV}, clear=True):
+        yield
+
+
 def _suggested(result: Any, key: str) -> Any:
     marker = next(k for k in result["data_schema"].schema if k == key)
     return (marker.description or {}).get("suggested_value")

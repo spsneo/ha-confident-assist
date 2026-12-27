@@ -92,6 +92,27 @@ class _Asked:
     latency_ms: float
 
 
+class _Steps:
+    """How long each step of one sentence took, in ms, for the trace.
+
+    The decision request is only one step. A slow snapshot of a large house or a
+    slow action is as audible as a slow request, and a trace without the other
+    steps hides them.
+    """
+
+    def __init__(self) -> None:
+        self.times: dict[str, float] = {}
+        self._started = self._last = time.monotonic()
+
+    def done(self, step: str) -> None:
+        now = time.monotonic()
+        self.times[step] = round((now - self._last) * 1000, 1)
+        self._last = now
+
+    def total(self) -> None:
+        self.times["total"] = round((time.monotonic() - self._started) * 1000, 1)
+
+
 @dataclass(slots=True)
 class _Pending:
     """A command held while the agent asks which device it meant."""
@@ -168,6 +189,7 @@ class ConfidentAssistEntity(conversation.ConversationEntity):
         chat_log: conversation.ChatLog,
     ) -> conversation.ConversationResult:
         self._runtime.budget.roll_over(dt_util.now().date())
+        steps = _Steps()
         if (pending := self._take_pending(chat_log.conversation_id)) is not None:
             resolved = await self._resolve(user_input, chat_log, pending)
             if resolved is not None:
@@ -186,6 +208,7 @@ class ConfidentAssistEntity(conversation.ConversationEntity):
             heard_in,
             remembered=frozenset(last.devices) if last is not None else (),
         )
+        steps.done("snapshot")
         if not snapshot.entities:
             return await self._fall_back(
                 user_input, chat_log, "no entities are exposed to Assist"
@@ -196,12 +219,14 @@ class ConfidentAssistEntity(conversation.ConversationEntity):
         questions = build_questions(
             user_input.text, snapshot, MAX_ENTITIES, follow_up=last is not None
         )
-        state = snapshot.as_state() | {"command": user_input.text}
+        state = snapshot.as_input() | {"command": user_input.text}
         if last is not None:
             state["last_turn"] = last.describe()
+        steps.done("questions")
         asked = await self._ask(user_input, chat_log, state, questions)
         if isinstance(asked, conversation.ConversationResult):
             return asked
+        steps.done("decision")
         response = asked.decision
 
         decision = interpret(
@@ -212,6 +237,7 @@ class ConfidentAssistEntity(conversation.ConversationEntity):
             heard_in=heard_in,
             last=last,
         )
+        steps.done("interpret")
         followed: dict[str, Any] = {}
         if last is not None:
             followed = {
@@ -238,16 +264,24 @@ class ConfidentAssistEntity(conversation.ConversationEntity):
                 "left_out_by_cap": snapshot.left_out,
                 **asdict(decision),
                 **followed,
+                # The same dict, so the act step still lands in the kept trace.
+                "steps": steps.times,
             },
         )
 
         if decision.candidates is not None:
-            return await self._ask_which(
+            result = await self._ask_which(
                 user_input,
                 chat_log,
                 _Pending(user_input.text, asked, snapshot, decision.candidates),
             )
-        return await self._act(user_input, chat_log, decision, user_input.text, snapshot)
+        else:
+            result = await self._act(
+                user_input, chat_log, decision, user_input.text, snapshot
+            )
+        steps.done("act")
+        steps.total()
+        return result
 
     async def _ask(
         self,
@@ -808,4 +842,8 @@ def _reasoning(trace: Mapping[str, Any], response: Decision) -> str:
     if "exposed_entities" in trace:
         footer += f", {trace['exposed_entities']} entities"
     lines.append(footer)
+    if steps := trace.get("steps"):
+        lines.append(
+            "Steps: " + ", ".join(f"{step} {ms:.0f} ms" for step, ms in steps.items())
+        )
     return "\n".join(lines)
