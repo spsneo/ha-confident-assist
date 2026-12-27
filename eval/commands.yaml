@@ -64,7 +64,7 @@ commands:
     expect_b: {outcome: act, action: turn_off, kinds: [light], rooms: [deck, dining_room, foyer, living_room, master_bedroom, master_washroom, kids_room, guest_room, mandir, kitchen]}
   - text: Turn off the living room lights and turn on the fan in the guest room
     expect: {outcome: fallback}
-    expect_b: {outcome: act, targets: [turn_off light living_room, turn_on fan guest_room]}
+    expect_b: {outcome: act, targets: [turn_off light living_room, turn_on fan.guest_room]}
   - text: How is the air quality at home?
     expect: {outcome: answer, topic: air_quality}
   - text: Which lights are on?
@@ -120,7 +120,7 @@ commands:
     expect: {outcome: fallback}
   - text: Open the living room curtains halfway
     expect: {outcome: fallback}
-    expect_b: {outcome: act, targets: [turn_on cover living_room], level: 50}
+    expect_b: {outcome: act, targets: [turn_on cover.living_room_curtains], level: 50}
   - text: Disarm the alarm
     expect: {outcome: refuse}
   - text: Add milk to the shopping list
@@ -132,7 +132,7 @@ commands:
   # device is too few. Set A is expected to fall back on these.
   - text: Turn off the living room lights and the guest room fan
     expect: {outcome: fallback}
-    expect_b: {outcome: act, targets: [turn_off light living_room, turn_off fan guest_room]}
+    expect_b: {outcome: act, targets: [turn_off light living_room, turn_off fan.guest_room]}
   - text: Turn off the floor lamp and the study table light
     expect: {outcome: fallback}
     expect_b: {outcome: act, targets: [turn_off light.living_room_lamp, turn_off light.study_table_light]}

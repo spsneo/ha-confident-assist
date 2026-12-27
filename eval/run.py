@@ -149,6 +149,19 @@ def expectation(result: Mapping[str, Any], question_set: str) -> Mapping[str, An
     return result["expect"]  # type: ignore[no-any-return]
 
 
+def refresh(saved: Mapping[str, Any], data: Mapping[str, Any]) -> None:
+    """Score saved answers against today's expectations, so a fixed one counts."""
+    commands = {c["text"]: c for c in data["commands"]}
+    for result in saved["results"]:
+        command = commands.get(result["text"])
+        if command is None:
+            continue
+        result["expect"] = command["expect"]
+        result.pop("expect_b", None)
+        if "expect_b" in command:
+            result["expect_b"] = command["expect_b"]
+
+
 def judge(expect: Mapping[str, Any], got: Plan | b.TargetPlan) -> Verdict:
     def same(key: str) -> bool:
         if key not in expect:
@@ -410,6 +423,7 @@ def main() -> None:
     data = yaml.safe_load(COMMANDS.read_text())
     if args.report:
         saved = json.loads(args.report.read_text())
+        refresh(saved, data)
         out = args.report
     elif args.provider:
         saved = asyncio.run(ask_all(args.provider, args.runs, data, args.set))

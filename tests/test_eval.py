@@ -175,3 +175,17 @@ def test_keys_can_come_from_a_file_but_the_shell_wins(
     assert os.environ["GEMINI_API_KEY"] == "abc"
     assert "JEV_API_KEY" not in os.environ
     assert os.environ["JEV_MODEL"] == "mine"
+
+
+def test_saved_answers_are_scored_against_todays_expectations() -> None:
+    text = DATA["commands"][0]["text"]
+    saved = {
+        "results": [
+            {"text": text, "expect": {"outcome": "old"}, "expect_b": {"outcome": "old"}},
+            {"text": "a command no longer in the set", "expect": {"outcome": "old"}},
+        ]
+    }
+    run.refresh(saved, DATA)
+    assert saved["results"][0]["expect"] == DATA["commands"][0]["expect"]
+    assert saved["results"][0].get("expect_b") == DATA["commands"][0].get("expect_b")
+    assert saved["results"][1]["expect"] == {"outcome": "old"}

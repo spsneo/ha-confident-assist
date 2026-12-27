@@ -107,8 +107,9 @@ def test_one_question_per_action_room_and_kind() -> None:
     question = questions[curtains]
     assert isinstance(question, Noul)
     assert question.question == (
-        "Does `command` ask to open the curtains, blinds or shades in the Living Room "
-        "(also called Hall)? It may ask for other things too."
+        "Does `command` ask to open, fully or partly, or set the position of the "
+        "curtains, blinds or shades in the Living Room (also called Hall)? It may ask "
+        "for other things too."
     )
     assert all(len(key) <= 64 for key in questions)
 
@@ -119,9 +120,9 @@ def test_candidate_devices_get_their_own_questions() -> None:
     assert len(lamp) == 3
     check = next(k for k in lamp if keys.targets[k].action == "check")
     assert questions[check].question == (  # type: ignore[union-attr]
-        "Does `command` name this one device, the Floor lamp in the Living Room, and "
-        "ask to say whether it is on, off, open or closed, changing nothing? It may "
-        "name other devices too."
+        "Does `command` ask whether the Floor lamp is on or off, open or closed, alone "
+        "or as part of a wider question such as which ones are on, and change "
+        "nothing? It may ask for other things too."
     )
 
 
@@ -157,7 +158,7 @@ def test_two_actions_in_one_command() -> None:
     )
     assert got.outcome == "act"
     assert got.action == "several"
-    assert names(got) == ["turn_off light living_room", "turn_on fan guest_room"]
+    assert names(got) == ["turn_off light living_room", "turn_on fan.guest"]
 
 
 def test_two_rooms_and_two_kinds_act_on_the_pairs_said_only() -> None:
@@ -165,7 +166,7 @@ def test_two_rooms_and_two_kinds_act_on_the_pairs_said_only() -> None:
         "Turn off the living room lights and the guest room fan",
         both(on("turn_off", "light", "living_room"), on("turn_off", "fan", "guest_room")),
     )
-    assert names(got) == ["turn_off fan guest_room", "turn_off light living_room"]
+    assert names(got) == ["turn_off fan.guest", "turn_off light living_room"]
     assert got.kinds == ("fan", "light")
 
 
@@ -174,24 +175,42 @@ def test_two_devices() -> None:
         "Turn off the floor lamp and the study light",
         both(
             device("turn_off", "light.floor_lamp"),
-            device("turn_off", "light.study"),
+            on("turn_off", "light", "study_room"),
             on("turn_off", "light", "living_room"),
         ),
     )
-    # The room question also said yes, since the lamp is in that room. The device
-    # is the precise answer, and the room was not named.
+    # The living room question also said yes, since the lamp is a living room
+    # light. The lamp is the precise answer. The study has one light, so its
+    # room and kind is that light.
     assert names(got) == ["turn_off light.floor_lamp", "turn_off light.study"]
     assert got.device is None
 
 
-def test_a_device_and_its_named_room_both_count() -> None:
+def test_a_device_named_for_its_room_and_kind_gets_no_question() -> None:
+    _, keys = b.build("turn off the study light and the switch", HOME)
+    asked = {t.entity_id for t in keys.targets.values()}
+    assert "light.study" not in asked
+    # Switches are reached by name only.
+    switch = q.Device("switch.heater", "Heater", "switch", "study_room")
+    home = q.Home(HOME.rooms, (*HOME.devices, switch))
+    _, keys = b.build("turn off the heater", home)
+    assert {t.entity_id for t in keys.targets.values() if t.kind == "switch"} == {
+        "switch.heater"
+    }
+    # An answer about a device with no question of its own does not count.
+    got = ask("study light off", device("turn_off", "light.study"))
+    assert got.outcome == "ask"
+
+
+def test_a_device_wins_over_its_room_and_kind_and_unsure_room_drops() -> None:
     got = ask(
-        "Turn off the floor lamp and the living room fan",
+        "Turn off the floor lamp",
         both(
-            device("turn_off", "light.floor_lamp"), on("turn_off", "light", "living_room")
+            device("turn_off", "light.floor_lamp"),
+            on("turn_off", "light", "living_room", score=UNSURE),
         ),
     )
-    assert "turn_off light living_room" in names(got)
+    assert names(got) == ["turn_off light.floor_lamp"]
     assert got.device == "light.floor_lamp"
 
 
@@ -386,7 +405,8 @@ def test_a_named_room_with_no_target_falls_back() -> None:
 
 def test_a_scene_is_activated() -> None:
     got = ask("movie time in the hall", on("turn_on", "scene", "living_room"))
-    assert names(got) == ["turn_on scene living_room"]
+    # The only scene in the room is that scene.
+    assert names(got) == ["turn_on scene.movie"]
 
 
 def test_no_target_means_no_action() -> None:

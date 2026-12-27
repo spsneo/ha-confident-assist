@@ -41,6 +41,10 @@ Markdown report beside it. To score saved answers again after a change to
 .venv/bin/python eval/run.py --report eval/results/gemini-....json
 ```
 
+A change to the questions themselves needs a new paid run: saved set B answers
+are keyed to the questions of the commit that asked them. `--report` scores them
+against today's `commands.yaml`.
+
 ## Grow it
 
 Add commands from real traces, until the set holds 100 or more. Keep Indian

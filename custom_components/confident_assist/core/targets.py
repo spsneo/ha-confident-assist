@@ -26,7 +26,8 @@ from typing import Literal
 
 from ..providers.types import Answer, Choice, Noul, Question
 from .plan import Limits, said, winner
-from .questions import KIND_WORDS, OTHER, Home, candidates
+from .questions import KIND_WORDS, OTHER, Device, Home, candidates
+from .rank import words
 
 type Action = Literal["turn_on", "turn_off", "check"]
 type Outcome = Literal["act", "answer", "ask", "refuse", "fallback"]
@@ -43,6 +44,15 @@ _VERBS: dict[str, dict[Action, str]] = {
     "cover": {"turn_on": "open", "turn_off": "close"},
     "scene": {"turn_on": "activate"},
     "script": {"turn_on": "run"},
+}
+
+
+# "Set the dining lights to 40 percent" turns them on too, so the question about
+# turning them on must say yes to it. Code reads the number.
+_LEVELS: dict[tuple[str, Action], str] = {
+    ("light", "turn_on"): "turn on, dim, brighten or set the brightness of",
+    ("cover", "turn_on"): "open, fully or partly, or set the position of",
+    ("fan", "turn_on"): "turn on or set the speed of",
 }
 
 
@@ -69,11 +79,17 @@ class Keys:
     targets: dict[str, Target]
 
 
-def _phrase(action: Action, kind: str, what: str) -> str:
-    """The ask, as a person would say it, for a question that must stand alone."""
+def _phrase(action: Action, kind: str, what: str, *, one: bool = False) -> str:
+    """What the command asks, as a person would say it, after "Does `command`"."""
     if action == "check":
-        return f"say whether {what} is on, off, open or closed, changing nothing"
-    return f"{verbs(kind)[action]} {what}"
+        # "Which lights are on?" asks about every room at once, and each room's
+        # question must still say yes to it.
+        return (
+            f"ask whether {what} {'is' if one else 'are'} on or off, open or "
+            "closed, alone or as part of a wider question such as which ones are "
+            "on, and change nothing"
+        )
+    return f"ask to {_LEVELS.get((kind, action), verbs(kind)[action])} {what}"
 
 
 def input_state(
@@ -160,25 +176,41 @@ def build(command: str, home: Home) -> tuple[dict[str, Question], Keys]:
         room_id, kind = kind_room
         room = home.room(room_id)
         assert room is not None
+        if kind in NAME_ONLY_KINDS:
+            continue
+        kinds = KIND_WORDS.get(kind, kind)
         also = f" (also called {', '.join(room.aliases)})" if room.aliases else ""
-        what = f"the {KIND_WORDS.get(kind, kind)} in the {room.name}{also}"
+        what = f"the {kinds} in the {room.name}{also}"
         for action in verbs(kind):
             key = f"t_{ACTIONS.index(action)}_{room_index}"
             targets[key] = Target(action, room_id, kind)
             questions[key] = Noul(
-                f"Does `command` ask to {_phrase(action, kind, what)}? It may ask "
-                "for other things too."
+                f"Does `command` {_phrase(action, kind, what)}? It may ask "
+                "for other things too.",
+                true=f"It names the {room.name} or another name of it, or a "
+                f"similar sound. Or it names no room and `heard_in_room` is the "
+                f"{room.name}.",
+                false=f"It names other rooms only. Or it names one particular "
+                f"device, such as a floor lamp or a table light, and not the "
+                f"{kinds} of a whole room.",
             )
-    for index, device in enumerate(candidates(command, home)[:MAX_DEVICE_TARGETS]):
+    devices = [d for d in candidates(command, home) if not generic(d, home)]
+    for index, device in enumerate(devices[:MAX_DEVICE_TARGETS]):
         room = home.room(device.room_id)
-        where = f" in the {room.name}" if room else ""
-        what = f"this one device, the {device.name}{where}"
+        where = f" It is in the {room.name}." if room else ""
+        kinds = KIND_WORDS.get(device.kind, device.kind)
         for action in verbs(device.kind):
             key = f"d_{ACTIONS.index(action)}_{index}"
             targets[key] = Target(action, device.room_id, device.kind, device.entity_id)
             questions[key] = Noul(
-                f"Does `command` name {what}, and ask to "
-                f"{_phrase(action, device.kind, 'it')}? It may name other devices too."
+                f"Does `command` "
+                f"{_phrase(action, device.kind, f'the {device.name}', one=True)}? "
+                "It may ask "
+                "for other things too.",
+                true=f"It names the {device.name}, or a close name or sound, with "
+                f"or without its room.{where}",
+                false=f"It names other devices only, or only the {kinds} of a "
+                "whole room.",
             )
     return questions, Keys(targets)
 
@@ -266,6 +298,50 @@ class TargetPlan:
         return devices.pop() if len(devices) == 1 else None
 
 
+# Switches and plugs are lights, fans or anything else, so "the switches in the
+# hall" is not how a person speaks. A switch is reached by its own name only.
+NAME_ONLY_KINDS = frozenset({"switch", "input_boolean"})
+
+
+def generic(device: Device, home: Home) -> bool:
+    """Whether the device's name says only its room and kind, as "Study light".
+
+    The question about its room and kind already asks the same thing, and a
+    second question on it only adds an answer that can disagree.
+    """
+    room = home.room(device.room_id)
+    plain = {
+        w
+        for name in (
+            *(room.names if room else ()),
+            device.kind,
+            KIND_WORDS.get(device.kind, ""),
+        )
+        for w in words(name)
+    }
+    plain |= {w.removesuffix("s") for w in plain}
+    return all(w in plain for name in device.names for w in words(name))
+
+
+def _counts(target: Target, home: Home) -> bool:
+    if target.entity_id is None:
+        return target.kind not in NAME_ONLY_KINDS
+    device = next(d for d in home.devices if d.entity_id == target.entity_id)
+    return not generic(device, home)
+
+
+def _resolve(target: Target, home: Home) -> Target:
+    """A room and kind with one device is that device."""
+    if target.entity_id is not None:
+        return target
+    found = [
+        d for d in home.devices if (d.room_id, d.kind) == (target.room_id, target.kind)
+    ]
+    if len(found) != 1:
+        return target
+    return Target(target.action, target.room_id, target.kind, found[0].entity_id)
+
+
 def _lenient(target: Target) -> bool:
     # Turning lights off and asking a question cannot turn on anything that
     # should stay off, so a partial reading may act. Anything else asks first.
@@ -280,8 +356,9 @@ def plan(
     def band(key: str) -> str:
         return limits.band(answers.get(key))
 
-    yes = [keys.targets[k] for k in keys.targets if band(k) == "yes"]
-    unsure = [keys.targets[k] for k in keys.targets if band(k) == "unsure"]
+    counted = {k: t for k, t in keys.targets.items() if _counts(t, home)}
+    yes = [t for k, t in counted.items() if band(k) == "yes"]
+    unsure = [t for k, t in counted.items() if band(k) == "unsure"]
     asks = any(t.action == "check" for t in yes)
 
     if band("entry_or_alarm") != "no" and not asks:
@@ -314,19 +391,21 @@ def plan(
     elif level_kind != "none":
         return TargetPlan("fallback", "whether a level is given is not clear")
 
-    # One device named and also its room: the device question is the precise one.
+    # A device named by its own name, such as the floor lamp, is the precise
+    # answer. Its room and kind also say yes, since the lamp is a living room
+    # light, but that would turn off every light there.
     devices = [t for t in yes if t.entity_id]
     named_rooms = {r.id for r in home.rooms if any(said(text, n) for n in r.names)}
     covered = {(t.action, t.room_id, t.kind) for t in devices}
     rooms_yes = [
-        t
-        for t in yes
-        if not t.entity_id
-        and not (
-            (t.action, t.room_id, t.kind) in covered and t.room_id not in named_rooms
-        )
+        t for t in yes if not t.entity_id and (t.action, t.room_id, t.kind) not in covered
     ]
-    chosen = tuple(devices + rooms_yes)
+    unsure = [
+        t
+        for t in unsure
+        if not (t.entity_id is None and (t.action, t.room_id, t.kind) in covered)
+    ]
+    chosen = tuple(dict.fromkeys(_resolve(t, home) for t in devices + rooms_yes))
 
     made = partial(
         TargetPlan, topic=topic, delay_s=delay, duration_s=duration, level=level
