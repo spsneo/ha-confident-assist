@@ -23,7 +23,16 @@ JEV_API_KEY=... .venv/bin/python eval/run.py --provider jev
 For Jev, `JEV_ENDPOINT` is `typesafe` (the default), `openrouter` or `local`,
 with `JEV_URL` and `JEV_MODEL` when needed.
 
-Each run writes `results/<provider>-<time>.json` with every answer, and a
+There are two question sets. Set A (the default) is the set on main. Set B asks
+one yes/no question per action, room and kind, plus one per likely device, and
+code reads the numbers for times and levels. Run both on the same day to compare
+them, since the scores shift a little from day to day:
+
+```bash
+GEMINI_API_KEY=... .venv/bin/python eval/run.py --provider gemini --set B
+```
+
+Each run writes `results/<provider>-<set>-<time>.json` with every answer, and a
 Markdown report beside it. To score saved answers again after a change to
 `core/plan.py`, offline and free:
 

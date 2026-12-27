@@ -64,9 +64,9 @@ class _Fake:
         self.asked.append(dict(state))
         found: dict[str, Any] = {k: NoulAnswer(0.01) for k in questions}
         found["topic"] = ChoiceAnswer("device", 0.97)
-        action = "turn_on" if "Turn on" in state["input"] else "turn_off"
+        action = "turn_on" if "Turn on" in state.get("input", "") else "turn_off"
         found["action"] = ChoiceAnswer(action, 0.97)
-        if "manfire" in state["input"]:
+        if "manfire" in state.get("input", ""):
             found |= {
                 "room_master_bedroom": NoulAnswer(0.997),
                 "room_study_room": NoulAnswer(0.996),
@@ -122,3 +122,37 @@ def test_a_failed_request_is_kept_as_an_error() -> None:
     text = run.report(saved, DATA)
     assert "1 errors" in text
     assert "error: boom" in text
+
+
+def test_every_set_b_expectation_names_real_targets() -> None:
+    home = run.load_home(DATA["home"])
+    rooms = {r.id for r in home.rooms}
+    devices = {d.entity_id for d in home.devices}
+    for command in DATA["commands"]:
+        expect = command.get("expect_b")
+        if expect is None:
+            continue
+        assert set(expect.get("rooms", [])) <= rooms, command["text"]
+        for target in expect.get("targets", []):
+            action, *rest = target.split()
+            assert action in ("turn_on", "turn_off", "check"), target
+            assert rest[-1] in rooms | devices, target
+
+
+async def test_set_b_runs_and_reports_with_its_own_expectations() -> None:
+    fake = _Fake()
+    small = DATA | {"commands": [c for c in DATA["commands"] if "expect_b" in c][:2]}
+
+    async def provider(name: str, session: Any) -> tuple[_Fake, str]:
+        return fake, "fake-model"
+
+    with patch.object(run, "_provider", provider):
+        saved = await run.ask_all("jev", 1, small, "B")
+
+    # Set B sends the input as one object that its questions point at.
+    assert fake.asked[0]["command"] == small["commands"][0]["text"]
+    assert saved["set"] == "B"
+    text = run.report(saved, small)
+    assert "question set B" in text
+    # The fake gives no set B answers, so each command is a safe miss.
+    assert "| act | fallback" in text

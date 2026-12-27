@@ -12,6 +12,7 @@ so none is typed into a chat or written into the repository:
 Usage, from the repository root with the development virtual environment:
 
     .venv/bin/python eval/run.py --provider gemini
+    .venv/bin/python eval/run.py --provider gemini --set B
     .venv/bin/python eval/run.py --report eval/results/gemini-....json
 
 The first form asks the API and saves every answer to eval/results/. The second
@@ -41,6 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from custom_components.confident_assist.core import questions as q  # noqa: E402
+from custom_components.confident_assist.core import targets as b  # noqa: E402
 from custom_components.confident_assist.core.plan import Limits, Plan, plan  # noqa: E402
 from custom_components.confident_assist.providers.types import (  # noqa: E402
     Answer,
@@ -104,11 +106,42 @@ class Verdict:
     missed_room: bool
 
 
-def judge(expect: Mapping[str, Any], got: Plan) -> Verdict:
+def target_names(got: Any) -> list[str]:
+    """A set B plan's targets as "action kind room" or "action entity_id"."""
+    return [
+        f"{t.action} {t.entity_id}" if t.entity_id else f"{t.action} {t.kind} {t.room_id}"
+        for t in got.targets
+    ]
+
+
+def decide(
+    question_set: str,
+    text: str,
+    home: q.Home,
+    answers: Mapping[str, Answer],
+    limits: Limits,
+) -> Any:
+    """The plan of either question set, for the same answers file."""
+    if question_set == "B":
+        _, keys = b.build(text, home)
+        return b.plan(text, home, keys, answers, limits)
+    return plan(text, home, answers, limits)
+
+
+def expectation(result: Mapping[str, Any], question_set: str) -> Mapping[str, Any]:
+    """Set B can do more, so a command may expect more of it."""
+    if question_set == "B" and "expect_b" in result:
+        return result["expect_b"]  # type: ignore[no-any-return]
+    return result["expect"]  # type: ignore[no-any-return]
+
+
+def judge(expect: Mapping[str, Any], got: Plan | b.TargetPlan) -> Verdict:
     def same(key: str) -> bool:
         if key not in expect:
             return True
-        value = getattr(got, key)
+        if key == "targets":
+            return sorted(target_names(got)) == sorted(expect[key])
+        value = getattr(got, key, None)
         wanted = expect[key]
         if isinstance(wanted, list):
             return sorted(value) == sorted(wanted)
@@ -123,6 +156,10 @@ def judge(expect: Mapping[str, Any], got: Plan) -> Verdict:
         "sound_matched",
         "missed",
         "ask",
+        "targets",
+        "delay_s",
+        "duration_s",
+        "level",
     )
     right = got.outcome == expect["outcome"] and all(same(k) for k in keys)
     acted = got.outcome in ACTING
@@ -150,6 +187,7 @@ class Score:
 def score(
     results: Sequence[Mapping[str, Any]], data: Mapping[str, Any], limits: Limits
 ) -> Score:
+    question_set = results_set(results)
     right = wrong = missed = fallbacks = runs = 0
     for result in results:
         home = load_home(data["home"], result.get("heard_in"))
@@ -157,14 +195,18 @@ def score(
             if "error" in run:
                 continue
             answers = {k: from_json(v) for k, v in run["answers"].items()}
-            got = plan(result["text"], home, answers, limits)
-            verdict = judge(result["expect"], got)
+            got = decide(question_set, result["text"], home, answers, limits)
+            verdict = judge(expectation(result, question_set), got)
             runs += 1
             right += verdict.right
             wrong += verdict.wrong
             missed += verdict.missed_room
             fallbacks += got.outcome == "fallback"
     return Score(limits, runs, right, wrong, missed, fallbacks)
+
+
+def results_set(results: Sequence[Mapping[str, Any]]) -> str:
+    return str(results[0].get("set", "A")) if results else "A"
 
 
 def grid() -> list[Limits]:
@@ -187,7 +229,8 @@ def report(saved: Mapping[str, Any], data: Mapping[str, Any]) -> str:
     ]
     errors = sum("error" in r for c in results for r in c["runs"])
     lines = [
-        f"# Evaluation: {saved['provider']} {saved['model']}, {saved['when']}",
+        f"# Evaluation: {saved['provider']} {saved['model']}, question set "
+        f"{saved.get('set', 'A')}, {saved['when']}",
         "",
         f"{len(results)} commands, {saved['runs']} runs each, {errors} errors.",
         f"Median decision time {statistics.median(latencies):.0f} ms."
@@ -224,13 +267,21 @@ def report(saved: Mapping[str, Any], data: Mapping[str, Any]) -> str:
                 lines.append(f"| {result['text']} | | error: {run['error']} | |")
                 continue
             answers = {k: from_json(v) for k, v in run["answers"].items()}
-            got = plan(result["text"], home, answers, best.limits)
-            verdict = judge(result["expect"], got)
+            question_set = results_set(results)
+            got = decide(question_set, result["text"], home, answers, best.limits)
+            expect = expectation(result, question_set)
+            verdict = judge(expect, got)
             mark = "right" if verdict.right else "WRONG" if verdict.wrong else "safe miss"
-            parts = (got.outcome, got.action, ",".join(got.rooms), got.device)
+            if isinstance(got, b.TargetPlan):
+                parts: tuple[str | None, ...] = (
+                    got.outcome,
+                    "; ".join(target_names(got)),
+                )
+            else:
+                parts = (got.outcome, got.action, ",".join(got.rooms), got.device)
             what = " ".join(p for p in parts if p)
             lines.append(
-                f"| {result['text']} | {result['expect']['outcome']} | {what}: "
+                f"| {result['text']} | {expect['outcome']} | {what}: "
                 f"{got.reason} | {mark} |"
             )
     return "\n".join(lines) + "\n"
@@ -269,7 +320,9 @@ async def _provider(name: str, session: Any) -> tuple[Any, str]:
     return JevDecision(client, model), model
 
 
-async def ask_all(name: str, runs: int, data: Mapping[str, Any]) -> dict[str, Any]:
+async def ask_all(
+    name: str, runs: int, data: Mapping[str, Any], question_set: str = "A"
+) -> dict[str, Any]:
     import aiohttp
 
     results = []
@@ -278,8 +331,14 @@ async def ask_all(name: str, runs: int, data: Mapping[str, Any]) -> dict[str, An
         try:
             for command in data["commands"]:
                 home = load_home(data["home"], command.get("heard_in"))
-                questions = q.build(command["text"], home)
-                state = {"input": q.input_text(command["text"], home)}
+                questions: Mapping[str, Any]
+                state: Mapping[str, Any]
+                if question_set == "B":
+                    questions, _ = b.build(command["text"], home)
+                    state = b.input_state(command["text"], home)
+                else:
+                    questions = q.build(command["text"], home)
+                    state = {"input": q.input_text(command["text"], home)}
                 done = []
                 for _ in range(runs):
                     started = time.monotonic()
@@ -302,7 +361,13 @@ async def ask_all(name: str, runs: int, data: Mapping[str, Any]) -> dict[str, An
                     {
                         "text": command["text"],
                         "heard_in": command.get("heard_in"),
+                        "set": question_set,
                         "expect": command["expect"],
+                        **(
+                            {"expect_b": command["expect_b"]}
+                            if "expect_b" in command
+                            else {}
+                        ),
                         "runs": done,
                     }
                 )
@@ -313,6 +378,7 @@ async def ask_all(name: str, runs: int, data: Mapping[str, Any]) -> dict[str, An
         "model": model,
         "when": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         "runs": runs,
+        "set": question_set,
         "results": results,
     }
 
@@ -321,6 +387,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--provider", choices=("gemini", "jev"))
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument(
+        "--set", choices=("A", "B"), default="A", help="the question set to ask"
+    )
     parser.add_argument("--report", type=Path, help="score saved answers again")
     args = parser.parse_args()
     data = yaml.safe_load(COMMANDS.read_text())
@@ -328,9 +397,9 @@ def main() -> None:
         saved = json.loads(args.report.read_text())
         out = args.report
     elif args.provider:
-        saved = asyncio.run(ask_all(args.provider, args.runs, data))
+        saved = asyncio.run(ask_all(args.provider, args.runs, data, args.set))
         stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")
-        out = RESULTS / f"{args.provider}-{stamp}.json"
+        out = RESULTS / f"{args.provider}-{args.set}-{stamp}.json"
         RESULTS.mkdir(exist_ok=True)
         out.write_text(json.dumps(saved, indent=1, ensure_ascii=False) + "\n")
     else:
