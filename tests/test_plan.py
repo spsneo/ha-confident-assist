@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from custom_components.confident_assist.core import questions as q
-from custom_components.confident_assist.core.plan import Limits, plan, said
+from custom_components.confident_assist.core.plan import Limits, plan, said, winner
 from custom_components.confident_assist.providers.types import (
     Choice,
     ChoiceAnswer,
@@ -341,3 +341,13 @@ def test_the_kind_of_a_device(domain: str, name: str, kind: str) -> None:
 
 def test_a_score_answer_is_unsure() -> None:
     assert Limits().band(ScoreAnswer(1.0, 0.9)) == "unsure"
+
+
+def test_a_choice_reads_the_winners_probability_not_the_confidence() -> None:
+    # Jev's confidence measures the spread: 0.31 for a winner at 0.70.
+    jev = ChoiceAnswer("turn_off", 0.31, {"turn_off": 0.70, "turn_on": 0.30})
+    weak = ChoiceAnswer("turn_off", 0.95, {"turn_off": 0.40, "turn_on": 0.35})
+    assert winner(jev, 0.6) == "turn_off"
+    assert winner(weak, 0.6) is None
+    assert winner(NoulAnswer(0.9), 0.6) is None
+    assert winner(None, 0.6) is None

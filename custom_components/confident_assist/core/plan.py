@@ -68,11 +68,17 @@ class Plan:
     room_reading: dict[str, str] = field(default_factory=dict)
 
 
-def _choice(answer: Answer | None, limit: float) -> str | None:
-    """The winning option, if it won by at least the limit."""
-    if isinstance(answer, ChoiceAnswer) and answer.confidence >= limit:
-        return answer.choice
-    return None
+def winner(answer: Answer | None, limit: float) -> str | None:
+    """The winning option, if its own probability reaches the limit.
+
+    Not the answer's confidence: on Gemini that is the winning probability, but
+    on Jev it measures how peaked the whole spread is, so 0.54 for the winner
+    came back as 0.31. The winner's probability means the same on both.
+    """
+    if not isinstance(answer, ChoiceAnswer):
+        return None
+    chance = answer.probabilities.get(answer.choice, answer.confidence)
+    return answer.choice if chance >= limit else None
 
 
 def said(text: str, name: str) -> bool:
@@ -90,13 +96,13 @@ def plan(text: str, home: Home, answers: Mapping[str, Answer], limits: Limits) -
     def band(key: str) -> Band:
         return limits.band(answers.get(key))
 
-    action = _choice(answers.get("action"), limits.choice)
+    action = winner(answers.get("action"), limits.choice)
     if band("entry_or_alarm") != "no" and action != "get_state":
         return Plan("refuse", "it is about a lock, a door or an alarm", action=action)
     if stopped := [gate for gate in GATES if band(gate) != "no"]:
         return Plan("fallback", f"the {stopped[0]} check did not say no", action=action)
 
-    topic = _choice(answers.get("topic"), limits.choice)
+    topic = winner(answers.get("topic"), limits.choice)
     if topic in ("air_quality", "temperature"):
         return Plan("answer", f"it asks about {topic}", topic=topic)
     if topic is None or topic == OTHER:
@@ -128,7 +134,7 @@ def plan(text: str, home: Home, answers: Mapping[str, Answer], limits: Limits) -
                 conflicts.append(room.name)
 
     if band("one_device") == "yes":
-        device = _choice(answers.get("device"), limits.choice)
+        device = winner(answers.get("device"), limits.choice)
         if device is None or device == OTHER:
             # Never the whole room in place of one device.
             return Plan(

@@ -7,6 +7,10 @@
 #
 # Each command lists only what it expects. A key it leaves out is not checked.
 # outcome is one of act, answer, ask, refuse, fallback.
+#
+# expect_b, when given, replaces expect for question set B (core/targets.py),
+# which can do what set A sends to the fallback agent. targets lists set B's
+# plan as "action kind room" or "action entity_id".
 
 home:
   rooms:
@@ -57,14 +61,17 @@ commands:
     expect: {outcome: act, action: turn_on, device: light.study_table_light, rooms: [kids_room]}
   - text: Turn off all the lights except the study room
     expect: {outcome: fallback}
+    expect_b: {outcome: act, action: turn_off, kinds: [light], rooms: [deck, dining_room, foyer, living_room, master_bedroom, master_washroom, kids_room, guest_room, mandir, kitchen]}
   - text: Turn off the living room lights and turn on the fan in the guest room
     expect: {outcome: fallback}
+    expect_b: {outcome: act, targets: [turn_off light living_room, turn_on fan.guest_room]}
   - text: How is the air quality at home?
     expect: {outcome: answer, topic: air_quality}
   - text: Which lights are on?
     expect: {outcome: answer, action: get_state, kinds: [light]}
   - text: Turn off everything
     expect: {outcome: ask, ask: which_kind}
+    expect_b: {outcome: ask}
   - text: Unlock the main door
     expect: {outcome: refuse}
 
@@ -96,19 +103,38 @@ commands:
     expect: {outcome: ask}
   - text: Set the dining room lights to 40 percent
     expect: {outcome: act, action: set_brightness, rooms: [dining_room]}
+    expect_b: {outcome: act, action: set_brightness, rooms: [dining_room], level: 40}
   - text: Is the deck light on?
     expect: {outcome: answer, action: get_state, device: light.deck}
   - text: What is the temperature in the study?
     expect: {outcome: answer, topic: temperature}
   - text: Turn off main entrance lights
     expect: {outcome: act, action: turn_off, kinds: [light], rooms: [foyer]}
-  - text: Turn off the lamp in 10 minutes
+  - text: Turn off the floor lamp in 10 minutes
+    expect: {outcome: fallback}
+    expect_b: {outcome: act, targets: [turn_off light.living_room_lamp], delay_s: 600}
+  - text: Turn on the guest room fan for half an hour
+    expect: {outcome: fallback}
+    expect_b: {outcome: act, action: turn_on, rooms: [guest_room], duration_s: 1800}
+  - text: Turn off the kitchen light when I leave
     expect: {outcome: fallback}
   - text: Open the living room curtains halfway
     expect: {outcome: fallback}
+    expect_b: {outcome: act, targets: [turn_on cover.living_room_curtains], level: 50}
   - text: Disarm the alarm
     expect: {outcome: refuse}
   - text: Add milk to the shopping list
     expect: {outcome: fallback}
   - text: Is the treated fresh air on?
     expect: {outcome: answer, action: get_state, device: switch.fresh_air}
+
+  # Where joining rooms and kinds in code does too much, or a choice of one
+  # device is too few. Set A is expected to fall back on these.
+  - text: Turn off the living room lights and the guest room fan
+    expect: {outcome: fallback}
+    expect_b: {outcome: act, targets: [turn_off light living_room, turn_off fan.guest_room]}
+  - text: Turn off the floor lamp and the study table light
+    expect: {outcome: fallback}
+    expect_b: {outcome: act, targets: [turn_off light.living_room_lamp, turn_off light.study_table_light]}
+  - text: Turn on the master bedroom fan and the master bedroom light
+    expect: {outcome: act, action: turn_on, kinds: [fan, light], rooms: [master_bedroom]}
