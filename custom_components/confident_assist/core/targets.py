@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Literal
 
-from ..providers.types import Answer, Choice, Noul, Question
+from ..providers.types import Answer, Choice, Noul, NoulAnswer, Question
 from .plan import Limits, said, winner
 from .questions import KIND_WORDS, OTHER, Device, Home, candidates
 from .rank import words
@@ -189,7 +189,8 @@ def build(command: str, home: Home) -> tuple[dict[str, Question], Keys]:
                 "for other things too.",
                 true=f"It names the {room.name} or another name of it, or a "
                 f"similar sound. Or it names no room and `heard_in_room` is the "
-                f"{room.name}.",
+                f"{room.name}. Or it asks about every room, such as which lights "
+                "are on.",
                 false=f"It names other rooms only. Or it names one particular "
                 f"device, such as a floor lamp or a table light, and not the "
                 f"{kinds} of a whole room.",
@@ -357,8 +358,26 @@ def plan(
         return limits.band(answers.get(key))
 
     counted = {k: t for k, t in keys.targets.items() if _counts(t, home)}
-    yes = [t for k, t in counted.items() if band(k) == "yes"]
-    unsure = [t for k, t in counted.items() if band(k) == "unsure"]
+    # One thing gets one action. When "close the curtains" also scores high on
+    # opening them, the stronger answer is the reading; the weaker one is the
+    # model hedging on a question that shares every word but the verb.
+    best: dict[tuple[str | None, str | None, str | None], float] = {}
+    for key, t in counted.items():
+        answer = answers.get(key)
+        if isinstance(answer, NoulAnswer):
+            spot = (t.room_id, t.kind, t.entity_id)
+            best[spot] = max(best.get(spot, 0.0), answer.noul)
+
+    def weaker(key: str, t: Target) -> bool:
+        answer = answers.get(key)
+        return (
+            isinstance(answer, NoulAnswer)
+            and answer.noul < best[(t.room_id, t.kind, t.entity_id)]
+            and best[(t.room_id, t.kind, t.entity_id)] >= limits.yes
+        )
+
+    yes = [t for k, t in counted.items() if band(k) == "yes" and not weaker(k, t)]
+    unsure = [t for k, t in counted.items() if band(k) == "unsure" and not weaker(k, t)]
     asks = any(t.action == "check" for t in yes)
 
     if band("entry_or_alarm") != "no" and not asks:

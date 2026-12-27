@@ -419,3 +419,24 @@ def test_durations_and_percentages() -> None:
     assert b.seconds_in("no time here") is None
     assert b.percent_in("50 per cent") == 50
     assert b.percent_in("none") is None
+
+
+def test_one_thing_gets_one_action_the_stronger_one() -> None:
+    curtains = both(
+        on("turn_off", "cover", "living_room"),
+        on("turn_on", "cover", "living_room", score=0.93),
+    )
+    got = ask("close the living room curtains", curtains)
+    assert names(got) == ["turn_off cover.curtains"]
+    # A weaker unsure answer on the same thing is dropped too.
+    hedged = both(
+        on("turn_off", "light", "study_room"),
+        on("turn_on", "light", "study_room", score=UNSURE),
+    )
+    assert ask("study light off", hedged).outcome == "act"
+    # With no clear answer for the thing, nothing is dropped.
+    unclear = both(
+        on("turn_off", "light", "study_room", score=0.6),
+        on("turn_on", "light", "study_room", score=UNSURE),
+    )
+    assert ask("study light", unclear).outcome == "ask"
